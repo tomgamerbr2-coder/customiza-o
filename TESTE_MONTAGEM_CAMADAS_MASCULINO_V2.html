@@ -285,7 +285,7 @@ function drawAll(){
  if(settings.mask){
   // Small translucent overlay shows mask positions for the currently selected part across all cells.
   const key=$('partChoice').value;a.globalAlpha=.32;
-  for(let row=0;row<4;row++)for(let col=0;col<3;col++)a.drawImage(masks[key][tileIndex(row,col)],col*148,row*148,148,148,col*128,row*128,128,128);
+  for(let row=0;row<4;row++)for(let col=0;col<3;col++)a.drawImage(masks[key][tileIndex(row,col)],col*128,row*128,128,128);
   a.globalAlpha=1;
  }
  $('reference').parentElement.style.display=settings.reference?'block':'none';
