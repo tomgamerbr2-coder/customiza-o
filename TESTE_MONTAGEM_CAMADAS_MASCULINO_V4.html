@@ -93,11 +93,12 @@ button:hover{background:#274a77}.actions{display:flex;flex-wrap:wrap;gap:5px}.ba
 <div class="actions">
 <button id="clearCurrentProtection">Limpar proteção deste quadro</button>
 <button id="clearPartProtection">Limpar proteção de todos os quadros desta peça</button>
+<button id="exportProtectionPng">Exportar todas as proteções para ChatGPT (PNG único)</button>
 <button id="saveProtection">Salvar marcações de proteção (JSON)</button>
 <label style="display:inline-flex;align-items:center;gap:8px;background:#1b3558;border:1px solid #466a95;border-radius:7px;padding:8px 10px;margin:4px 5px;cursor:pointer">
  Carregar marcações salvas <input id="loadProtection" type="file" accept=".json,application/json" style="max-width:190px">
 </label>
-<div class="small">Salve o JSON para continuar a edição em outra sessão. Ele guarda somente os pixels protegidos, não altera os PNGs.</div>
+<div class="small">O PNG único é o arquivo recomendado para enviar nesta conversa. Ele guarda as proteções exatas das três peças e dos 12 quadros. O JSON continua disponível como cópia de segurança para reabrir as marcações no HTML.</div>
 </div>
 </div>
 </section>
@@ -348,6 +349,55 @@ function drawAll(){
 }
 
  
+function exportProtectionPng(){
+ // Um único PNG com 3 folhas empilhadas verticalmente:
+ // cabelo (0–591), camisa (592–1183), calça/sapatos (1184–1775).
+ // Cada folha mede 444 × 592; cada quadro mede 148 × 148.
+ // Cada pixel do PNG corresponde exatamente a um pixel da máscara manual.
+ const exportCanvas=document.createElement('canvas');
+ exportCanvas.width=SRC*3;
+ exportCanvas.height=SRC*4*3;
+ const ctx=exportCanvas.getContext('2d',{willReadFrequently:true});
+ const imageData=ctx.createImageData(exportCanvas.width,exportCanvas.height);
+ const layerOrder=[
+  {key:'hair',rgb:[0,255,255]},
+  {key:'shirt',rgb:[255,0,255]},
+  {key:'pants',rgb:[255,225,0]}
+ ];
+ const bg=[12,18,32];
+ for(let y=0;y<exportCanvas.height;y++){
+  for(let x=0;x<exportCanvas.width;x++){
+   const i=(y*exportCanvas.width+x)*4;
+   imageData.data[i]=bg[0];imageData.data[i+1]=bg[1];imageData.data[i+2]=bg[2];imageData.data[i+3]=255;
+  }
+ }
+ let totalProtected=0;
+ for(let layerIndex=0;layerIndex<layerOrder.length;layerIndex++){
+  const layer=layerOrder[layerIndex];
+  for(let row=0;row<4;row++)for(let col=0;col<3;col++){
+   const map=protectedPixels[layer.key][tileIndex(row,col)];
+   for(let py=0;py<SRC;py++)for(let px=0;px<SRC;px++){
+    if(!map[py*SRC+px])continue;
+    const dx=col*SRC+px;
+    const dy=layerIndex*(SRC*4)+row*SRC+py;
+    const i=(dy*exportCanvas.width+dx)*4;
+    imageData.data[i]=layer.rgb[0];
+    imageData.data[i+1]=layer.rgb[1];
+    imageData.data[i+2]=layer.rgb[2];
+    imageData.data[i+3]=255;
+    totalProtected++;
+   }
+  }
+ }
+ ctx.putImageData(imageData,0,0);
+ exportCanvas.toBlob(blob=>{
+  if(!blob){alert('Não foi possível gerar o PNG das proteções.');return}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='MASCULINO_PROTECOES_MANUAIS_PARA_CHATGPT.png';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1500);
+  alert('PNG gerado! Contém '+totalProtected+' pixels protegidos. Anexe MASCULINO_PROTECOES_MANUAIS_PARA_CHATGPT.png nesta conversa.');
+ },'image/png');
+}
 function saveProtectionFile(){
  const data={format:'YU-GI-OH-MASCULINO-PIXEL-PROTECTION',version:1,sourceWidth:444,sourceHeight:592,cellSize:148,columns:3,rows:4,protection:{}};
  for(const key of ['hair','shirt','pants']){
@@ -493,6 +543,7 @@ async function start(){
   const key=$('partChoice').value;
   protectedPixels[key].forEach(frame=>frame.fill(0));rebuildAll();drawAll();
  });
+ $('exportProtectionPng').addEventListener('click',exportProtectionPng);
  $('saveProtection').addEventListener('click',saveProtectionFile);
  $('loadProtection').addEventListener('change',async e=>{
   const file=e.target.files&&e.target.files[0];if(!file)return;
