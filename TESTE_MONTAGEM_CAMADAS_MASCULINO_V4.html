@@ -93,6 +93,11 @@ button:hover{background:#274a77}.actions{display:flex;flex-wrap:wrap;gap:5px}.ba
 <div class="actions">
 <button id="clearCurrentProtection">Limpar proteção deste quadro</button>
 <button id="clearPartProtection">Limpar proteção de todos os quadros desta peça</button>
+<button id="saveProtection">Salvar marcações de proteção (JSON)</button>
+<label style="display:inline-flex;align-items:center;gap:8px;background:#1b3558;border:1px solid #466a95;border-radius:7px;padding:8px 10px;margin:4px 5px;cursor:pointer">
+ Carregar marcações salvas <input id="loadProtection" type="file" accept=".json,application/json" style="max-width:190px">
+</label>
+<div class="small">Salve o JSON para continuar a edição em outra sessão. Ele guarda somente os pixels protegidos, não altera os PNGs.</div>
 </div>
 </div>
 </section>
@@ -342,6 +347,39 @@ function drawAll(){
  renderReport();
 }
 
+ 
+function saveProtectionFile(){
+ const data={format:'YU-GI-OH-MASCULINO-PIXEL-PROTECTION',version:1,sourceWidth:444,sourceHeight:592,cellSize:148,columns:3,rows:4,protection:{}};
+ for(const key of ['hair','shirt','pants']){
+  data.protection[key]=protectedPixels[key].map(frame=>{
+   const indices=[];for(let i=0;i<frame.length;i++)if(frame[i])indices.push(i);
+   return indices;
+  });
+ }
+ const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');
+ a.href=url;a.download='PROTECAO_MANUAL_CAMADAS_MASCULINAS.json';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function loadProtectionFile(file){
+ const textContent=await file.text();
+ const data=JSON.parse(textContent);
+ if(data.format!=='YU-GI-OH-MASCULINO-PIXEL-PROTECTION'||data.version!==1||data.cellSize!==148||data.columns!==3||data.rows!==4)throw new Error('Esse arquivo não corresponde às marcações de proteção desta ferramenta.');
+ for(const key of ['hair','shirt','pants']){
+  if(!Array.isArray(data.protection?.[key])||data.protection[key].length!==12)throw new Error('O arquivo não contém as 12 células de '+names[key]+'.');
+ }
+ for(const key of ['hair','shirt','pants']){
+  protectedPixels[key]=Array.from({length:12},(_,frameIndex)=>{
+   const map=new Uint8Array(SRC*SRC);
+   for(const n of data.protection[key][frameIndex]){
+    if(Number.isInteger(n)&&n>=0&&n<map.length)map[n]=1;
+   }
+   return map;
+  });
+ }
+ rebuildAll();drawAll();
+}
+
 function drawProtectionEditor(key,row,col){
  const canvas=$('protectCanvas'),ctx=canvas.getContext('2d');
  ctx.clearRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=false;
@@ -454,6 +492,13 @@ async function start(){
  $('clearPartProtection').addEventListener('click',()=>{
   const key=$('partChoice').value;
   protectedPixels[key].forEach(frame=>frame.fill(0));rebuildAll();drawAll();
+ });
+ $('saveProtection').addEventListener('click',saveProtectionFile);
+ $('loadProtection').addEventListener('change',async e=>{
+  const file=e.target.files&&e.target.files[0];if(!file)return;
+  try{await loadProtectionFile(file);alert('Marcações de proteção carregadas.')}
+  catch(err){alert('Não foi possível carregar as marcações: '+err.message)}
+  e.target.value='';
  });
  $('reset').addEventListener('click',reset);
  $('exportSheet').addEventListener('click',()=>{build();download(assembled,'MONTAGEM_CAMADAS_TESTE_V4_96x128.png')});
