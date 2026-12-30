@@ -239,7 +239,8 @@ function processTile(key,row,col){
  const mask=document.createElement('canvas');mask.width=SRC;mask.height=SRC;
  const mx=mask.getContext('2d');const mi=mx.createImageData(SRC,SRC);
  for(let i=0;i<marked.length;i++){
-  const sourceAlpha=src[(y0+Math.floor(i/SRC))*sw+(x0+(i%SRC)))*4+3];
+  const px=x0+(i%SRC), py=y0+Math.floor(i/SRC);
+  const sourceAlpha=src[(py*sw+px)*4+3];
   // Vermelho mostra somente pixels que ainda tinham conteúdo visível antes da remoção.
   // Pixels que já eram transparentes continuam servindo para a busca por borda,
   // mas não aparecem na máscara e não entram na contagem de remoções.
