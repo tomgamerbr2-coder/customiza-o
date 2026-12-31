@@ -971,8 +971,7 @@ function initAnimationAudit(){
  auditRender();
 }
 
-initAnimationAudit();
-start().then(()=>initLiveGameTest()).catch(e=>{$('report').textContent='Erro ao carregar: '+e.message;$('liveTestStatus').textContent='Falha ao preparar os personagens: '+e.message;});
+start().then(()=>initLiveGameTest()).then(()=>initAnimationAudit()).catch(e=>{$('report').textContent='Erro ao carregar: '+e.message;$('liveTestStatus').textContent='Falha ao preparar os personagens: '+e.message;$('auditStatus').textContent='Falha ao preparar a auditoria: '+e.message;});
 </script>
 </body>
 </html>
