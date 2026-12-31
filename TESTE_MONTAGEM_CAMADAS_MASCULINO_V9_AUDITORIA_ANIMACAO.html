@@ -96,6 +96,7 @@ button:hover{background:#274a77}.actions{display:flex;flex-wrap:wrap;gap:5px}.ba
  <button id="auditPause" type="button">Ⅱ Pausar</button>
  <button id="auditPrevious" type="button">◀ Quadro anterior</button>
  <button id="auditNext" type="button">Próximo quadro ▶</button>
+<button id="auditExportAllFrames" type="button">Exportar comparação completa (PNG)</button>
 </div>
 <div class="auditFrameButtons" style="margin:8px 0">
  <button type="button" data-audit-frame="0">Ver quadro 1</button>
@@ -957,6 +958,49 @@ function auditPlay(){
  },interval);
  $('auditPlay').textContent='↻ Reiniciar caminhada';
 }
+
+function auditExportAllFrames(){
+ const scale=4,cell=32*scale,left=18,top=54,gap=8,labelH=22,rowGap=16;
+ const width=left*2+cell*6+gap*5;
+ const height=top+4*(labelH+cell+rowGap)+12;
+ const out=document.createElement('canvas');out.width=width;out.height=height;
+ const ctx=out.getContext('2d');ctx.imageSmoothingEnabled=false;
+ ctx.fillStyle='#091426';ctx.fillRect(0,0,width,height);
+ ctx.fillStyle='#f1d28a';ctx.font='bold 19px system-ui, sans-serif';ctx.fillText('AUDITORIA DE ANIMACAO — ORIGINAL x CAMADAS',left,27);
+ ctx.fillStyle='#b8cbe4';ctx.font='12px system-ui, sans-serif';
+ const columns=['Original — Quadro 1','Original — Quadro 2','Original — Quadro 3','Camadas — Quadro 1','Camadas — Quadro 2','Camadas — Quadro 3'];
+ columns.forEach((name,i)=>ctx.fillText(name,left+i*(cell+gap),45,cell+gap));
+ const dirNames=['FRENTE','LADO ESQUERDO','LADO DIREITO','COSTAS'];
+ const dirKeys=['down','left','right','up'];
+ for(let row=0;row<4;row++){
+  const rowY=top+row*(labelH+cell+rowGap);
+  ctx.fillStyle='#1a2d49';ctx.fillRect(left-6,rowY-18,width-left+6, labelH+cell+8);
+  ctx.fillStyle='#e5c77d';ctx.font='bold 13px system-ui, sans-serif';ctx.fillText(dirNames[row],left,rowY-3);
+  const spriteY=rowY+labelH;
+  for(let frame=0;frame<3;frame++){
+   const sx=frame*32,sy=row*32,dx=left+frame*(cell+gap);
+   ctx.fillStyle='#263851';ctx.fillRect(dx,spriteY,cell,cell);
+   ctx.drawImage(imgs.original,sx,sy,32,32,dx,spriteY,cell,cell);
+   const index=row*3+frame,ldx=left+(frame+3)*(cell+gap);
+   ctx.fillStyle='#263851';ctx.fillRect(ldx,spriteY,cell,cell);
+   const temp=document.createElement('canvas');temp.width=32;temp.height=32;
+   const t=temp.getContext('2d');t.imageSmoothingEnabled=false;
+   t.drawImage(imgs.body,sx,sy,32,32,0,0,32,32);
+   t.drawImage(processed.pants[index],0,0,SRC,SRC,0,0,32,32);
+   t.drawImage(processed.shirt[index],0,0,SRC,SRC,0,0,32,32);
+   t.drawImage(processed.hair[index],0,0,SRC,SRC,0,0,32,32);
+   ctx.drawImage(temp,ldx,spriteY,cell,cell);
+  }
+ }
+ out.toBlob(blob=>{
+  if(!blob){alert('Não foi possível gerar a comparação completa.');return}
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  a.href=url;a.download='AUDITORIA_ANIMACAO_ORIGINAL_VS_CAMADAS.png';a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1200);
+  alert('Comparação completa gerada. Anexe AUDITORIA_ANIMACAO_ORIGINAL_VS_CAMADAS.png nesta conversa.');
+ },'image/png');
+}
+
 function initAnimationAudit(){
  $('auditDirection').addEventListener('change',auditRender);
  $('auditFrame').addEventListener('change',e=>{auditStop();auditSetFrame(Number(e.target.value))});
@@ -965,6 +1009,7 @@ function initAnimationAudit(){
  $('auditPause').addEventListener('click',()=>{auditStop();auditRender()});
  $('auditPrevious').addEventListener('click',()=>{auditStop();auditSetFrame((auditCurrentFrame+2)%3)});
  $('auditNext').addEventListener('click',()=>{auditStop();auditSetFrame((auditCurrentFrame+1)%3)});
+ $('auditExportAllFrames').addEventListener('click',auditExportAllFrames);
  document.querySelectorAll('[data-audit-frame]').forEach(b=>b.addEventListener('click',()=>{
   auditStop();auditSetFrame(Number(b.dataset.auditFrame));
  }));
